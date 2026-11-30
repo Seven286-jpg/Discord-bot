@@ -2244,6 +2244,7 @@ CLOCK_CHANNEL_NAME = os.getenv("CLOCK_CHANNEL_NAME", "clockin-clockout")
 CLOCK_ROLE_NAMES = {r.strip() for r in os.getenv("CLOCK_ROLE_NAMES", "").split(",") if r.strip()}
 CLOCK_MAX_HOURS = float(os.getenv("CLOCK_MAX_HOURS", "0"))  # auto clock-out after this many hours; 0 = never (default)
 CLOCK_BOARD_MAX_ROWS = int(os.getenv("CLOCK_BOARD_MAX_ROWS", "40"))
+CLOCK_MESSAGE_DELETE_SECONDS = int(os.getenv("CLOCK_MESSAGE_DELETE_SECONDS", "30"))  # clock in/out messages vanish after this long
 CLOCK_MAX_SESSIONS = int(os.getenv("CLOCK_MAX_SESSIONS", "200"))  # sessions kept per person
 CLOCK_BACKUP_CHANNEL_NAME = os.getenv("CLOCK_BACKUP_CHANNEL_NAME", "clock-backup")
 CLOCK_FILE = os.path.join(DATA_DIR, "clock.json")
@@ -2474,7 +2475,7 @@ async def handle_clock_in(interaction: discord.Interaction):
     embed = discord.Embed(
         description=f"🟢 {member.mention} **clocked in** at <t:{int(now)}:t>", color=discord.Color.green()
     )
-    await interaction.response.send_message(embed=embed)
+    await interaction.response.send_message(embed=embed, delete_after=CLOCK_MESSAGE_DELETE_SECONDS)
     schedule_board_repost(interaction.guild)
 
 
@@ -2498,7 +2499,7 @@ async def handle_clock_out(interaction: discord.Interaction):
         ),
         color=discord.Color.red(),
     )
-    await interaction.response.send_message(embed=embed)
+    await interaction.response.send_message(embed=embed, delete_after=CLOCK_MESSAGE_DELETE_SECONDS)
     schedule_board_repost(interaction.guild)
 
 
