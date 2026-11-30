@@ -120,7 +120,12 @@ LINK_ALLOWED_DOMAINS = {
     d.strip().lower()
     for d in os.getenv(
         "LINK_ALLOWED_DOMAINS",
-        "tenor.com,giphy.com,cfx.re,youtube.com,youtu.be,twitter.com,x.com,imgur.com",
+        # discord.com/discordapp.com/discord.gg are included so ordinary Discord links (message
+        # links, CDN attachment/image links, discord.gg invites typed out as plain text, etc.)
+        # aren't caught by the "block all other links" rule below — invites themselves are still
+        # blocked separately by AUTOMOD_BLOCK_INVITES/_INVITE_REGEX regardless of this list.
+        "tenor.com,giphy.com,cfx.re,youtube.com,youtu.be,twitter.com,x.com,imgur.com,"
+        "discord.com,discordapp.com,discord.gg,cdn.discordapp.com,media.discordapp.net",
     ).split(",")
     if d.strip()
 }
