@@ -2459,6 +2459,33 @@ class ClockPanelView(discord.ui.View):
         await handle_my_time(interaction)
 
 
+async def _delete_reply_later(interaction: discord.Interaction, seconds: int):
+    """Delete the bot's reply to this interaction after `seconds`. Uses the bot's own token
+    (not the interaction token) so it still works after the panel message is reposted/deleted."""
+    msg_id = None
+    try:
+        msg_id = (await interaction.original_response()).id
+    except Exception as e:
+        print(f"Clock auto-delete: couldn't fetch the reply message: {e!r}")
+    await asyncio.sleep(seconds)
+    channel = interaction.channel or bot.get_channel(interaction.channel_id)
+    try:
+        if msg_id and channel:
+            await channel.get_partial_message(msg_id).delete()
+        else:
+            await interaction.delete_original_response()
+    except discord.NotFound:
+        pass  # already gone
+    except discord.HTTPException as e:
+        print(f"Clock auto-delete failed (HTTP {e.status}): {getattr(e, 'text', e)}")
+        try:
+            await interaction.delete_original_response()
+        except discord.HTTPException:
+            pass
+    except Exception as e:
+        print(f"Clock auto-delete error: {e!r}")
+
+
 async def handle_clock_in(interaction: discord.Interaction):
     member = interaction.user
     if not clock_allowed(member):
@@ -2475,7 +2502,8 @@ async def handle_clock_in(interaction: discord.Interaction):
     embed = discord.Embed(
         description=f"🟢 {member.mention} **clocked in** at <t:{int(now)}:t>", color=discord.Color.green()
     )
-    await interaction.response.send_message(embed=embed, delete_after=CLOCK_MESSAGE_DELETE_SECONDS)
+    await interaction.response.send_message(embed=embed)
+    bot.loop.create_task(_delete_reply_later(interaction, CLOCK_MESSAGE_DELETE_SECONDS))
     schedule_board_repost(interaction.guild)
 
 
@@ -2499,7 +2527,8 @@ async def handle_clock_out(interaction: discord.Interaction):
         ),
         color=discord.Color.red(),
     )
-    await interaction.response.send_message(embed=embed, delete_after=CLOCK_MESSAGE_DELETE_SECONDS)
+    await interaction.response.send_message(embed=embed)
+    bot.loop.create_task(_delete_reply_later(interaction, CLOCK_MESSAGE_DELETE_SECONDS))
     schedule_board_repost(interaction.guild)
 
 
@@ -3121,6 +3150,7 @@ async def on_ready():
     except Exception as e:
         # If this prints, NO new commands will show up in Discord until it's fixed.
         print(f"!!! Slash command sync FAILED: {e!r}")
+    print(f"Clock in/out messages auto-delete after {CLOCK_MESSAGE_DELETE_SECONDS}s (clock-delete v3 loaded).")
     print(f"Logged in as {bot.user} — ready for {SERVER_NAME}.")
 
 
