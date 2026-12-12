@@ -7,6 +7,8 @@ Features:
   2. /fix-channels    - one-time cleanup for an EXISTING server: renames categories/channels
                           per CATEGORY_RENAMES/CHANNEL_RENAMES and adds an emoji to any channel
                           that doesn't have one yet. Only renames — never creates or deletes.
+  2b. /staff-access   - gives the Staff role view access to every category (fixes staff only
+                          seeing the Server Info / ticket channels when the rules gate is on)
   2. Ticket system     - /ticket-panel posts a dropdown with 5 ticket types (Ban, Female
                           Verify, City Report, Reimburse, Higher Ups); each type gets its own
                           category and its own transcript log channel. Tickets have Claim and
@@ -300,6 +302,38 @@ async def fix_channels(interaction: discord.Interaction):
 
 
 # ----------------------------------------------------------------------
+# STAFF ACCESS (/staff-access)
+# Gives the Staff role view access on every existing category, so staff don't depend on
+# clicking "I Agree" in the rules gate to see the server.
+# ----------------------------------------------------------------------
+@bot.tree.command(name="staff-access", description="Give the Staff role view access to every category")
+@app_commands.checks.has_permissions(administrator=True)
+async def staff_access(interaction: discord.Interaction):
+    guild = interaction.guild
+    staff_role = discord.utils.get(guild.roles, name=STAFF_ROLE_NAME)
+    if staff_role is None:
+        await interaction.response.send_message(f"No role named **{STAFF_ROLE_NAME}** found.", ephemeral=True)
+        return
+    await interaction.response.send_message("On it. I'll post here when it's done.")
+    channel = interaction.channel
+
+    async def _run():
+        done = failed = 0
+        for category in guild.categories:
+            try:
+                await category.set_permissions(
+                    staff_role, view_channel=True, send_messages=True, read_message_history=True
+                )
+                done += 1
+            except discord.HTTPException:
+                failed += 1
+            await asyncio.sleep(1)
+        await channel.send(f"✅ Staff access set on **{done}** categories ({failed} failed).")
+
+    bot.loop.create_task(_run())
+
+
+# ----------------------------------------------------------------------
 # SERVER STRUCTURE
 # Edit this dict to change what /setup_server builds.
 # Each category maps to a list of (channel_name, channel_type) tuples.
@@ -402,10 +436,13 @@ async def get_or_create_category(
             overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
     elif GATE_ENABLED and name != "⭐ Server Info":
         # Gate everything except Server Info behind the AUTO_ROLE_NAME role, granted by
-        # clicking "I Agree" in #rules (see RulesGateView below).
+        # clicking "I Agree" in #rules (see RulesGateView below). Staff always get access
+        # so they never depend on the gate.
         overwrites[guild.default_role] = discord.PermissionOverwrite(view_channel=False)
         if auto_role:
             overwrites[auto_role] = discord.PermissionOverwrite(view_channel=True)
+        if staff_role:
+            overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
     return await guild.create_category(name, overwrites=overwrites)
 
 
